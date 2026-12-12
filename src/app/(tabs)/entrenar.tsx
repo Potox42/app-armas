@@ -58,6 +58,21 @@ export default function Entrenar() {
         <Icon name="chevron" />
       </Pressable>
 
+      {/* Juego para tirar con amigos: varios tiradores por turnos, con marcador y clasificación. */}
+      <Pressable
+        onPress={() => router.push('/amigos')}
+        style={({ pressed }) => [st.nueva, st.amigos, pressed && { opacity: 0.8 }]}
+        accessibilityLabel="Tirada con amigos"
+      >
+        <Degradado desde="#7A4FD6" hasta="#40238F" brillo="#E2D4FF" />
+        <Icon name="user" size={40} />
+        <View style={{ flex: 1 }}>
+          <Text style={st.nuevaTitulo}>Tirada con amigos</Text>
+          <Text style={st.nuevaSub}>De 2 a 6 tiradores por turnos, con marcador y clasificación</Text>
+        </View>
+        <Icon name="chevron" />
+      </Pressable>
+
       <SectionTitle>Sesiones de entrenamiento</SectionTitle>
       {terminadas.length === 0 && <Text style={s.muted}>Aún no hay sesiones.</Text>}
       {porArma.map(({ armaId, sesiones }) => {
@@ -116,6 +131,7 @@ const st = StyleSheet.create({
     shadowColor: colors.accentDark, shadowOpacity: 0.45, shadowRadius: 16, shadowOffset: { width: 0, height: 8 },
   },
   simulador: { shadowColor: '#0E8A4A' },
+  amigos: { shadowColor: '#40238F' },
   luces: { width: 40, alignItems: 'center', gap: 6 },
   luz: { width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: 'rgba(255,255,255,0.85)' },
   nuevaTitulo: { color: '#fff', fontSize: 19, fontWeight: '900' },
