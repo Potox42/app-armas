@@ -54,6 +54,9 @@ export default function Simulador() {
         El móvil da las órdenes en voz alta y hace de luces: rojo para esperar y verde para disparar. Sirve para entrenar los
         tiempos en casa (en seco) o en el campo.
       </Text>
+      <Pressable onPress={() => router.push('/amigos')} hitSlop={8}>
+        <Text style={{ color: colors.accent, fontWeight: '700' }}>¿Tiras con amigos? Abre la tirada con amigos ›</Text>
+      </Pressable>
       {PROGRAMAS.map((p) => (
         <Card
           key={p.id}
