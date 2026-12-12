@@ -1,3 +1,5 @@
+import { puntuar, type ModeloDiana } from '@/lib/diana';
+
 // Tirada con amigos: varios tiradores en la misma línea, con series y disparos por serie a
 // elegir, tirando de forma consecutiva (cada uno su serie entera) o alterna (un disparo cada uno).
 
@@ -6,6 +8,7 @@ export type Orden = 'consecutivo' | 'alterno';
 export interface Tiro {
   valor: number; // 0 a 10
   x?: boolean; // X (diez interior): vale 10 y sirve para desempatar
+  pos?: { x: number; y: number }; // mm desde el centro, si se apuntó tocando la diana
 }
 
 export interface Turno {
@@ -19,6 +22,13 @@ export interface ConfigAmigos {
   series: number;
   disparosPorSerie: number;
   orden: Orden;
+}
+
+/** Tiro apuntado tocando la diana: su valor y si es X (dentro del diez interior). */
+export function tiroEnDiana(x: number, y: number, calibre: number, modelo: ModeloDiana): Tiro {
+  const valor = puntuar(x, y, calibre, modelo);
+  const x10 = valor === 10 && modelo.diezInterior > 0 && Math.hypot(x, y) - calibre / 2 <= modelo.diezInterior / 2;
+  return { valor, x: x10 || undefined, pos: { x, y } };
 }
 
 export const MIN_JUGADORES = 2;
