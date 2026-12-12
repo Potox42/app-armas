@@ -437,7 +437,7 @@ export function CamaraDiana({ activo, horizontal, modelo, calibre, soloVer, alto
         const p = { x: cal0!.cx + (d.x / radio) * cal0!.rx, y: cal0!.cy + (d.y / radio) * cal0!.ry };
         const px = ox + p.x * a * k, py = oy + p.y * a * k;
         const ultimo = i === todos.length - 1;
-        c.fillStyle = ultimo ? '#2ECC71' : '#FF3B30';
+        c.fillStyle = d.color ?? (ultimo ? '#2ECC71' : '#FF3B30');
         c.beginPath();
         c.arc(px, py, r, 0, Math.PI * 2);
         c.fill();

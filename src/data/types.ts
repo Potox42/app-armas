@@ -84,6 +84,7 @@ export interface Disparo {
   y: number; // mm desde el centro, positivo hacia abajo
   valor: number;
   sinPosicion?: boolean; // apuntado con el teclado de puntuación: x e y no significan nada
+  color?: string; // solo para dibujar (p. ej. el color de cada tirador en la tirada con amigos); no se guarda
 }
 
 export interface Serie {
