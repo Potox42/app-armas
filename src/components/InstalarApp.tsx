@@ -13,7 +13,7 @@ export function enNavegador(): boolean {
 }
 
 // Web de venta (cambiar a https://tirador360.es cuando el dominio esté conectado).
-export const WEB_VENTA = 'https://tirador3602164.live-website.com/';
+export const WEB_VENTA = 'https://tirador360.es/';
 const CLAVE_CODIGO = 'codigoAmigo';
 
 function leerCodigo(): string {
