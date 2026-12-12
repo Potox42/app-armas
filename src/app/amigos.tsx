@@ -1,15 +1,17 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import { Chips } from '@/components/Chips';
+import { Diana } from '@/components/Diana';
 import { Icon } from '@/components/Icon';
 import { Button, Card, Screen, Segmented, s } from '@/components/ui';
 import { useStore } from '@/data/store';
 import {
-  barajar, clasificacion, MAX_JUGADORES, MIN_JUGADORES, puestos, turnos,
+  barajar, clasificacion, MAX_JUGADORES, MIN_JUGADORES, puestos, tiroEnDiana, turnos,
   type ConfigAmigos, type Orden, type Tiro, type Turno,
 } from '@/lib/amigos';
 import { confirmar } from '@/lib/confirmar';
+import { DIANAS, type IdDiana, type ModeloDiana } from '@/lib/diana';
 import { decir } from '@/lib/voz';
 import { formatoMedia } from '@/lib/sesiones';
 import { colors, radius, space } from '@/theme';
@@ -25,7 +27,14 @@ interface Partida {
   turnos: Turno[];
   tiros: Tiro[];
   voz: boolean;
+  diana?: { modelo: ModeloDiana; calibre: number }; // sin valor: se apunta con números
 }
+
+const CALIBRES: { value: string; label: string }[] = [
+  { value: '4.5', label: 'Aire 4,5' },
+  { value: '5.6', label: '.22 (5,6)' },
+  { value: '9', label: '9 mm' },
+];
 
 // La tirada en curso se guarda aquí para no perderla si se sale de la pantalla un momento.
 let enCurso: Partida | null = null;
@@ -63,6 +72,9 @@ function Configurar({ nombrePropio, onEmpezar }: { nombrePropio: string; onEmpez
   const [orden, setOrden] = useState<Orden>('consecutivo');
   const [azar, setAzar] = useState<'no' | 'si'>('no');
   const [voz, setVoz] = useState<'no' | 'si'>('no');
+  const [apuntar, setApuntar] = useState<'diana' | 'numeros'>('diana');
+  const [dianaId, setDianaId] = useState<IdDiana>('precision');
+  const [calibre, setCalibre] = useState(String(DIANAS.precision.calibre));
   const [error, setError] = useState('');
 
   const cambiarNombre = (i: number, v: string) => {
@@ -120,6 +132,32 @@ function Configurar({ nombrePropio, onEmpezar }: { nombrePropio: string; onEmpez
           : 'Un disparo cada uno, por rondas, hasta completar la serie.'}
       </Text>
 
+      <Text style={st.etiqueta}>Apuntar los disparos</Text>
+      <Segmented
+        value={apuntar}
+        onChange={setApuntar}
+        options={[{ value: 'diana', label: 'Tocando la diana' }, { value: 'numeros', label: 'Con números' }]}
+      />
+      {apuntar === 'diana' && (
+        <>
+          <Text style={[s.muted, { fontSize: 13 }]}>
+            Cada tirador toca en la diana dónde ha ido su disparo y la app lo puntúa sola (si toca la línea, cuenta el valor
+            de arriba). Al final se ve la diana de cada uno.
+          </Text>
+          <Text style={st.etiqueta}>Diana</Text>
+          <Chips
+            opciones={(Object.keys(DIANAS) as IdDiana[]).map((id) => ({ value: id, label: DIANAS[id].nombre }))}
+            valor={dianaId}
+            onChange={(id) => {
+              setDianaId(id);
+              setCalibre(String(DIANAS[id].calibre));
+            }}
+          />
+          <Text style={st.etiqueta}>Calibre</Text>
+          <Segmented value={calibre} onChange={setCalibre} options={CALIBRES} />
+        </>
+      )}
+
       <Text style={st.etiqueta}>Orden de salida al azar</Text>
       <Segmented value={azar} onChange={setAzar} options={[{ value: 'no', label: 'Como en la lista' }, { value: 'si', label: 'Al azar' }]} />
 
@@ -144,7 +182,13 @@ function Configurar({ nombrePropio, onEmpezar }: { nombrePropio: string; onEmpez
           };
           const ts = turnos(config);
           if (voz === 'si') decir(`Empezamos. Turno de ${config.nombres[ts[0].jugador]}.`);
-          onEmpezar({ config, turnos: ts, tiros: [], voz: voz === 'si' });
+          onEmpezar({
+            config,
+            turnos: ts,
+            tiros: [],
+            voz: voz === 'si',
+            diana: apuntar === 'diana' ? { modelo: DIANAS[dianaId], calibre: Number(calibre) } : undefined,
+          });
         }}
       />
       <Text style={[s.muted, { fontSize: 12 }]}>
@@ -183,7 +227,11 @@ const TECLAS: { label: string; tiro: Tiro }[] = [
 ];
 
 function EnJuego({ partida, onCambio }: { partida: Partida; onCambio: (p: Partida | null) => void }) {
-  const { config, turnos: ts, tiros, voz } = partida;
+  const { config, turnos: ts, tiros, voz, diana } = partida;
+  const { width } = useWindowDimensions();
+  const lado = Math.min(width - 2 * space.lg, 420);
+  // En la diana se puede pasar al teclado en cualquier momento (p. ej. si un disparo no se ve bien).
+  const [conTeclado, setConTeclado] = useState(!diana);
   const turno = ts[tiros.length];
   const nombre = config.nombres[turno.jugador];
   const marcador = clasificacion(config, ts, tiros);
@@ -194,6 +242,7 @@ function EnJuego({ partida, onCambio }: { partida: Partida; onCambio: (p: Partid
   const apuntar = (tiro: Tiro) => {
     const nuevos = [...tiros, tiro];
     onCambio({ ...partida, tiros: nuevos });
+    if (diana) setConTeclado(false);
     if (!voz) return;
     const sig = ts[nuevos.length];
     const valor = tiro.x ? 'X' : tiro.valor === 0 ? 'Fuera' : String(tiro.valor);
@@ -202,24 +251,42 @@ function EnJuego({ partida, onCambio }: { partida: Partida; onCambio: (p: Partid
     else decir(valor);
   };
 
+  const posiciones = enSerie.filter((d) => d.pos).map((d) => ({ x: d.pos!.x, y: d.pos!.y, valor: d.valor }));
+  const tecladoODiana = diana && !conTeclado ? (
+    <View style={{ alignItems: 'center', gap: space.xs }}>
+      <Diana
+        tamano={lado}
+        modelo={diana.modelo}
+        calibre={diana.calibre}
+        disparos={posiciones.slice(-1)}
+        anteriores={posiciones.slice(0, -1)}
+        anterioresEnRojo
+        onToque={(x, y) => apuntar(tiroEnDiana(x, y, diana.calibre, diana.modelo))}
+      />
+      <Text style={[s.muted, { textAlign: 'center' }]}>Toca donde ha ido el disparo de {nombre}</Text>
+    </View>
+  ) : (
+    <View style={st.teclado}>
+      {TECLAS.map((k) => (
+        <Pressable
+          key={k.label}
+          onPress={() => apuntar(k.tiro)}
+          accessibilityLabel={`Apuntar ${k.label} a ${nombre}`}
+          style={({ pressed }) => [st.tecla, k.tiro.x && st.teclaX, k.tiro.valor === 10 && !k.tiro.x && st.teclaDiez, pressed && { transform: [{ scale: 0.94 }] }]}
+        >
+          <Text style={[st.teclaTexto, k.tiro.valor === 10 && { color: '#fff' }, k.label === 'Fuera' && { fontSize: 18 }]}>{k.label}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+
   return (
     <Screen
       title={`Turno de ${nombre}`}
       kicker={`Serie ${turno.serie}/${config.series} · Disparo ${turno.disparo}/${config.disparosPorSerie}`}
       back="/entrenar"
     >
-      <View style={st.teclado}>
-        {TECLAS.map((k) => (
-          <Pressable
-            key={k.label}
-            onPress={() => apuntar(k.tiro)}
-            accessibilityLabel={`Apuntar ${k.label} a ${nombre}`}
-            style={({ pressed }) => [st.tecla, k.tiro.x && st.teclaX, k.tiro.valor === 10 && !k.tiro.x && st.teclaDiez, pressed && { transform: [{ scale: 0.94 }] }]}
-          >
-            <Text style={[st.teclaTexto, k.tiro.valor === 10 && { color: '#fff' }, k.label === 'Fuera' && { fontSize: 18 }]}>{k.label}</Text>
-          </Pressable>
-        ))}
-      </View>
+      {tecladoODiana}
 
       <View style={st.linea}>
         {Array.from({ length: config.disparosPorSerie }, (_, j) => {
@@ -233,6 +300,11 @@ function EnJuego({ partida, onCambio }: { partida: Partida; onCambio: (p: Partid
         })}
       </View>
 
+      {diana && (
+        <Pressable onPress={() => setConTeclado((v) => !v)} style={st.anadir} hitSlop={8}>
+          <Text style={st.enlace}>{conTeclado ? 'Volver a la diana' : 'Apuntar este disparo con números'}</Text>
+        </Pressable>
+      )}
       {tiros.length > 0 && (
         <Pressable onPress={() => onCambio({ ...partida, tiros: tiros.slice(0, -1) })} style={st.anadir} hitSlop={8}>
           <Text style={st.enlace}>Deshacer el último disparo ({config.nombres[ts[tiros.length - 1].jugador]})</Text>
@@ -273,9 +345,10 @@ function Resultado({ partida, onOtra, onNueva, onDeshacer }: {
   partida: Partida; onOtra: () => void; onNueva: () => void; onDeshacer: () => void;
 }) {
   const store = useStore();
-  const { config, turnos: ts, tiros } = partida;
+  const { config, turnos: ts, tiros, diana } = partida;
   const marcador = clasificacion(config, ts, tiros);
   const pos = puestos(marcador);
+  const { width } = useWindowDimensions();
   const { armas, sesiones } = store.datos;
   const ultima = [...sesiones].sort((a, b) => b.fecha.localeCompare(a.fecha))[0]?.armaId;
   const propio = config.nombres.findIndex((n) => n.toLowerCase() === store.datos.nombre?.trim().toLowerCase());
@@ -305,6 +378,18 @@ function Resultado({ partida, onOtra, onNueva, onDeshacer }: {
           <Text style={s.muted}>
             Media {formatoMedia(j.media)} · {j.equis} X · {j.dieces} dieces
           </Text>
+          {diana && (
+            <View style={{ alignItems: 'center', marginVertical: space.xs }}>
+              <Diana
+                tamano={Math.min(width - 4 * space.lg, 260)}
+                modelo={diana.modelo}
+                calibre={diana.calibre}
+                disparos={tiros
+                  .filter((d, i) => ts[i].jugador === j.jugador && d.pos)
+                  .map((d) => ({ x: d.pos!.x, y: d.pos!.y, valor: d.valor }))}
+              />
+            </View>
+          )}
           {j.porSerie.map((vs, k) => (
             <Text key={k} style={[s.muted, { fontSize: 12 }]}>
               Serie {k + 1}: {vs.reduce((t, v) => t + v, 0)} ({vs.join(' · ')})
@@ -335,8 +420,11 @@ function Resultado({ partida, onOtra, onNueva, onDeshacer }: {
                 municion: '',
                 disparosPorSerie: config.disparosPorSerie,
                 seriesPrevistas: config.series,
-                registro: 'teclado',
-                series: porSerie.map((xs) => ({ disparos: xs.map((t) => ({ x: 0, y: 0, valor: t.valor, sinPosicion: true })) })),
+                registro: diana ? 'diana' : 'teclado',
+                ...(diana ? { diana: diana.modelo.id, calibreMm: diana.calibre } : {}),
+                series: porSerie.map((xs) => ({
+                  disparos: xs.map((t) => (t.pos ? { x: t.pos.x, y: t.pos.y, valor: t.valor } : { x: 0, y: 0, valor: t.valor, sinPosicion: true })),
+                })),
               });
               router.replace(`/sesion/${id}`);
             }}
