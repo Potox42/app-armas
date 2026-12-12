@@ -9,6 +9,7 @@ Notifications.setNotificationHandler({
 });
 
 export const avisosDisponibles = true;
+export const motivoSinAvisos = '';
 
 export async function pedirPermisoAvisos(): Promise<boolean> {
   const actual = await Notifications.getPermissionsAsync();

@@ -23,6 +23,40 @@ fs.writeFileSync(path.join(dist, 'manifest.json'), JSON.stringify({
   icons: [192, 512].map((t) => ({ src: `${base}/icono-${t}.png`, sizes: `${t}x${t}`, type: 'image/png' })),
 }, null, 2));
 
+// Avisos (Web Push, src/lib/notificaciones.web.ts): al recibir el «toque» del servidor de
+// tirador360.es, recoge los avisos pendientes de este móvil y los muestra. Si no puede, enseña uno
+// genérico (Safari quita el permiso si un toque no acaba en aviso).
+fs.writeFileSync(path.join(dist, 'sw-avisos.js'), `const API = 'https://tirador360.es/wp-json/t360/v1';
+const BASE = '${base}';
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('push', (e) => {
+  e.waitUntil((async () => {
+    let avisos = [];
+    try {
+      const s = await self.registration.pushManager.getSubscription();
+      const j = s && s.toJSON();
+      if (j) {
+        const r = await fetch(API + '/pendientes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ endpoint: j.endpoint, auth: j.keys.auth }) });
+        avisos = (await r.json()).avisos || [];
+      }
+    } catch (err) {}
+    if (!avisos.length) avisos = [{ id: 'aviso', titulo: 'Tirador 360', cuerpo: 'Tienes un aviso pendiente. Abre la app para verlo.' }];
+    for (const a of avisos) {
+      await self.registration.showNotification(a.titulo || 'Tirador 360', { body: a.cuerpo || '', tag: a.id, icon: BASE + '/icono-192.png', badge: BASE + '/icono-192.png' });
+    }
+  })());
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const ventanas = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    if (ventanas.length) return ventanas[0].focus();
+    return self.clients.openWindow(BASE + '/');
+  })());
+});
+`);
+
 // Lectura de texto de documentos (src/lib/ocr.web.ts): motor y español servidos desde la propia web.
 const ocr = path.join(dist, 'ocr');
 fs.mkdirSync(ocr, { recursive: true });

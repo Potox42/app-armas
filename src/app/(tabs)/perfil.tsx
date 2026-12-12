@@ -8,7 +8,7 @@ import { RecomendarApp } from '@/components/InstalarApp';
 import { Button, Card, Screen, Segmented, s } from '@/components/ui';
 import { useStore } from '@/data/store';
 import { confirmar } from '@/lib/confirmar';
-import { avisoDePrueba, avisosDisponibles, pedirPermisoAvisos } from '@/lib/notificaciones';
+import { avisoDePrueba, avisosDisponibles, motivoSinAvisos, pedirPermisoAvisos } from '@/lib/notificaciones';
 import { comprobarPin, crearPin, LARGO_MAX, LARGO_MIN, pinValido } from '@/lib/pin';
 import { autenticar, motivoSinBloqueo } from '@/lib/seguridad';
 import { guardarPreferenciaTema, leerPreferenciaTema, type PreferenciaTema } from '@/lib/tema';
@@ -50,9 +50,11 @@ export default function Perfil() {
 
   const cambiarAvisos = async (activar: boolean) => {
     if (!activar) return store.guardarAjustes({ avisos: false });
-    if (!avisosDisponibles) return avisar('Avisos', 'Los avisos solo funcionan en la app instalada en el móvil.');
+    if (!avisosDisponibles) return avisar('Avisos', motivoSinAvisos);
     if (!(await pedirPermisoAvisos())) {
-      return avisar('Avisos', 'Permite las notificaciones de Tirador 360 en Ajustes del iPhone > Notificaciones.');
+      return avisar('Avisos', Platform.OS === 'web'
+        ? 'No se pudieron activar. Si dijiste «No permitir», actívalas en Ajustes del iPhone › Notificaciones › Tirador 360 y vuelve a intentarlo.'
+        : 'Permite las notificaciones de Tirador 360 en Ajustes del iPhone > Notificaciones.');
     }
     store.guardarAjustes({ avisos: true });
   };
@@ -87,7 +89,15 @@ export default function Perfil() {
           onChange={cambiarAvisos}
         />
         {ajustes.avisos && avisosDisponibles && (
-          <Button title="Enviar un aviso de prueba" variant="secondary" onPress={() => { avisoDePrueba().catch(() => {}); }} />
+          <Button
+            title="Enviar un aviso de prueba"
+            variant="secondary"
+            onPress={() => {
+              avisoDePrueba()
+                .then(() => { if (Platform.OS === 'web') avisar('Aviso de prueba', 'Te llegará en unos segundos.'); })
+                .catch(() => avisar('Aviso de prueba', 'No se pudo enviar. Comprueba que tienes internet.'));
+            }}
+          />
         )}
       </Card>
       <Card style={{ gap: space.md }}>
