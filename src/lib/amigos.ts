@@ -8,7 +8,8 @@ export type Orden = 'consecutivo' | 'alterno';
 export interface Tiro {
   valor: number; // 0 a 10
   x?: boolean; // X (diez interior): vale 10 y sirve para desempatar
-  pos?: { x: number; y: number }; // mm desde el centro, si se apuntó tocando la diana
+  pos?: { x: number; y: number }; // mm desde el centro
+  hoja?: number; // hoja de papel en la que entró
 }
 
 export interface Turno {
@@ -24,7 +25,7 @@ export interface ConfigAmigos {
   orden: Orden;
 }
 
-/** Tiro apuntado tocando la diana: su valor y si es X (dentro del diez interior). */
+/** Impacto reconocido en la diana: su valor y si es X (dentro del diez interior). */
 export function tiroEnDiana(x: number, y: number, calibre: number, modelo: ModeloDiana): Tiro {
   const valor = puntuar(x, y, calibre, modelo);
   const x10 = valor === 10 && modelo.diezInterior > 0 && Math.hypot(x, y) - calibre / 2 <= modelo.diezInterior / 2;

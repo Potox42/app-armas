@@ -126,10 +126,10 @@ export function Diana({
           </G>
         ))}
         {disparos.map((d, i) => {
-          const ultimo = i === disparos.length - 1;
+          const ultimo = i === disparos.length - 1 && !d.color;
           return (
             <G key={i}>
-              <Circle cx={d.x} cy={d.y} r={bala} fill={ultimo ? colors.green : colors.red} />
+              <Circle cx={d.x} cy={d.y} r={bala} fill={d.color ?? (ultimo ? colors.green : colors.red)} stroke={d.color ? '#fff' : undefined} strokeWidth={d.color ? 0.6 * u : undefined} />
               {ultimo && (
                 <Circle cx={d.x} cy={d.y} r={bala + 3 * u} fill="none" stroke={colors.green} strokeWidth={1.5 * u} />
               )}
