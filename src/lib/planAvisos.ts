@@ -1,5 +1,5 @@
 import type { Datos } from '@/data/types';
-import { comienzo, competiciones } from './competiciones';
+import { competiciones } from './competiciones';
 import { deISO, formatear } from './fechas';
 
 export interface AvisoProgramado {
@@ -55,10 +55,9 @@ export function planAvisos(datos: Datos, ahora = new Date()): AvisoProgramado[] 
     if (d.caducidad) anadir(`doc-${d.id}`, d.caducidad, d.nombre, (c) => `Caduca ${c} (${formatear(d.caducidad!)}).`);
   }
 
-  // Competiciones a las que estás apuntado: una semana antes, el día antes y 2 horas antes.
+  // Competiciones a las que estás apuntado: una semana antes y el día antes.
   for (const c of competiciones(datos)) {
     if (!c.inscrito) continue;
-    const empieza = comienzo(c);
     const titulo = `${c.categoria}: ${c.modalidad}`;
     const donde = c.lugar ? ` en ${c.lugar}` : '';
     const aLas = c.hora ? ` a las ${c.hora}` : '';
@@ -70,8 +69,8 @@ export function planAvisos(datos: Datos, ahora = new Date()): AvisoProgramado[] 
     };
     const avisos: [string, Date, string][] = [
       ['7', antes(7, HORA), `Dentro de una semana (${formatear(c.fecha)})${aLas}${donde}.`],
-      ['1', antes(1, 19), `Es mañana${aLas}${donde}. Prepara arma, munición, licencia y guía.`],
-      ['0', c.hora ? new Date(empieza.getTime() - 2 * 3600 * 1000) : antes(0, 8), `Hoy${aLas}${donde}. ¡Suerte!`],
+      // El servidor manda los avisos una vez al día a las 10:00: el del día antes sale a esa hora.
+      ['1', antes(1, HORA), `Es mañana${aLas}${donde}. Prepara arma, munición, licencia y guía.`],
     ];
     for (const [id, fecha, cuerpo] of avisos) {
       if (fecha > ahora) plan.push({ id: `competicion-${c.id}-${id}`, fecha, titulo, cuerpo });

@@ -10,7 +10,7 @@
 // Cómo funciona:
 // 1. La app, al activar los avisos, se suscribe con la clave pública de este servidor y manda aquí
 //    su suscripción y la lista de avisos con fecha (solo título, texto corto y fecha).
-// 2. Cada hora (cron de WordPress y una llamada desde GitHub) se miran los avisos que ya tocan y se
+// 2. Una vez al día (una llamada desde GitHub a las 10:00) se miran los avisos que ya tocan y se
 //    manda al móvil un «toque» sin contenido. Así no hace falta cifrar nada aquí.
 // 3. Al recibir el toque, la app del móvil pide aquí sus avisos pendientes y los muestra.
 // Los datos se guardan en wp-content/uploads/t360-avisos (cerrado al público), un archivo por móvil.
@@ -206,7 +206,7 @@ add_action('rest_api_init', function () {
         return ['ok' => true, 'codigo' => t360_tocar($endpoint)];
     }]);
 
-    // Lo llama cada hora un programa de GitHub (y el cron de WordPress). No hace falta clave:
+    // Lo llama una vez al día un programa de GitHub. No hace falta clave:
     // solo manda los avisos que ya tocan, una vez cada uno, y como mucho cada 5 minutos.
     register_rest_route('t360/v1', '/enviar', $abierta + ['methods' => ['GET', 'POST'], 'callback' => function () {
         if (get_transient('t360_enviando')) return ['ok' => true, 'espera' => true];
@@ -215,14 +215,12 @@ add_action('rest_api_init', function () {
     }]);
 });
 
-// ── Cron de WordPress (de respaldo: solo corre cuando alguien visita la web) ────
-add_action('t360_avisos_hora', 't360_enviar');
+// ── Al activar: crea la carpeta y las claves; quita el cron horario de versiones anteriores ──
 register_activation_hook(__FILE__, function () {
     t360_dir();
     t360_vapid();
-    if (!wp_next_scheduled('t360_avisos_hora')) wp_schedule_event(time() + 300, 'hourly', 't360_avisos_hora');
+    wp_clear_scheduled_hook('t360_avisos_hora');
 });
-register_deactivation_hook(__FILE__, function () { wp_clear_scheduled_hook('t360_avisos_hora'); });
 
 // ── Página en Ajustes › Avisos Tirador 360: cuántos móviles y último envío ──────
 add_action('admin_menu', function () {

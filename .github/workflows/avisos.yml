@@ -1,11 +1,11 @@
 name: Enviar avisos
 
-# Cada hora le pide al servidor de tirador360.es que mande los avisos de caducidad, revista y
+# Una vez al día (10:03 en invierno, 11:03 en verano, hora de Madrid) le pide al servidor de tirador360.es que mande los avisos de caducidad, revista y
 # competiciones que ya tocan (plugin «Tirador 360 – Avisos» del WordPress). Sin clave: el servidor
 # solo manda los que tocan, una vez cada uno.
 on:
   schedule:
-    - cron: '17 * * * *'
+    - cron: '3 9 * * *'
   workflow_dispatch:
 
 permissions: {}
