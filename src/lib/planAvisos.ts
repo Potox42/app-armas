@@ -38,7 +38,7 @@ export function planAvisos(datos: Datos, ahora = new Date()): AvisoProgramado[] 
   for (const l of datos.permiso.licencias) {
     const armas = datos.armas.filter((a) => a.licenciaId === l.id);
     const revista = armas.length === 0 ? ''
-      : armas.length === 1 ? ` y pasa revista de la ${armas[0].marca} ${armas[0].modelo}`
+      : armas.length === 1 ? ' y pasa revista de tu arma'
       : ` y pasa revista de tus ${armas.length} armas`;
     anadir(`licencia-${l.id}`, l.caducidad, `Licencia ${l.tipo}`,
       (c) => `Caduca ${c} (${formatear(l.caducidad)}). Renuévala${revista}.`);
