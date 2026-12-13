@@ -11,17 +11,21 @@ const iconos = path.join(__dirname, '..', 'assets', 'web');
 
 for (const f of fs.readdirSync(iconos)) fs.copyFileSync(path.join(iconos, f), path.join(dist, f));
 
-fs.writeFileSync(path.join(dist, 'manifest.json'), JSON.stringify({
-  name: 'Tirador 360',
-  short_name: 'Tirador 360',
-  start_url: `${base}/`,
+// Un manifiesto por edición: icono y nombre distintos en la pantalla de inicio (plata Básica, oro Pro).
+const manifiesto = (nombre, sufijo, ed) => JSON.stringify({
+  name: nombre,
+  short_name: nombre,
+  start_url: ed ? `${base}/?ed=${ed}` : `${base}/`,
   scope: `${base}/`,
   display: 'standalone',
   background_color: '#03070B',
   theme_color: '#03070B',
   lang: 'es',
-  icons: [192, 512].map((t) => ({ src: `${base}/icono-${t}.png`, sizes: `${t}x${t}`, type: 'image/png' })),
-}, null, 2));
+  icons: [192, 512].map((t) => ({ src: `${base}/icono-${sufijo}${t}.png`, sizes: `${t}x${t}`, type: 'image/png' })),
+}, null, 2);
+fs.writeFileSync(path.join(dist, 'manifest.json'), manifiesto('Tirador 360', ''));
+fs.writeFileSync(path.join(dist, 'manifest-basica.json'), manifiesto('T360 Básica', 'basica-', 'basica'));
+fs.writeFileSync(path.join(dist, 'manifest-pro.json'), manifiesto('T360 Pro', 'pro-', 'pro'));
 
 // Avisos (Web Push, src/lib/notificaciones.web.ts): al recibir el «toque» del servidor de
 // tirador360.es, recoge los avisos pendientes de este móvil y los muestra. Si no puede, enseña uno
@@ -72,6 +76,23 @@ html = html.replace('<html lang="en">', '<html lang="es">');
 html = html.replace(/<title>[^<]*<\/title>/, '<title>Tirador 360</title>');
 html = html.replace('</head>', `  <link rel="manifest" href="${base}/manifest.json">
   <link rel="apple-touch-icon" href="${base}/icono-180.png">
+  <script>
+  // Icono y nombre según la edición (el iPhone los toma al «Añadir a pantalla de inicio»):
+  // ?ed=pro / ?ed=basica (enlace del correo de compra) o la licencia ya activada en este navegador.
+  window.t360Icono = function (ed) {
+    if (ed !== 'pro' && ed !== 'basica') return;
+    var b = '${base}', nombre = ed === 'pro' ? 'T360 Pro' : 'T360 Básica';
+    document.querySelector('link[rel="manifest"]').href = b + '/manifest-' + ed + '.json';
+    document.querySelector('link[rel="apple-touch-icon"]').href = b + '/icono-' + ed + '-180.png';
+    var t = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (t) t.content = nombre;
+  };
+  (function () {
+    var ed = null;
+    try { ed = new URLSearchParams(location.search).get('ed'); } catch (e) {}
+    if (!ed) { try { ed = (JSON.parse(localStorage.getItem('t360.activacion') || 'null') || {}).edicion; } catch (e) {} }
+    document.addEventListener('DOMContentLoaded', function () { window.t360Icono(ed); });
+  })();
+  </script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -107,6 +128,15 @@ html = html.replace('</body>', `<script>
 </script>
 </body>`);
 fs.writeFileSync(path.join(dist, 'index.html'), html);
+// Una página por edición con su icono y nombre ya escritos: el iPhone no recoge los cambios hechos con
+// JavaScript al «Añadir a pantalla de inicio». En tirador360.es el .htaccess sirve index-pro.html con ?ed=pro.
+for (const [ed, nombre] of [['pro', 'T360 Pro'], ['basica', 'T360 Básica']]) {
+  fs.writeFileSync(path.join(dist, `index-${ed}.html`), html
+    .replace(`href="${base}/manifest.json"`, `href="${base}/manifest-${ed}.json"`)
+    .replace(`rel="apple-touch-icon" href="${base}/icono-180.png"`, `rel="apple-touch-icon" href="${base}/icono-${ed}-180.png"`)
+    .replace('<meta name="apple-mobile-web-app-title" content="Tirador 360">', `<meta name="apple-mobile-web-app-title" content="${nombre}">`));
+}
+if (base === '/app') fs.copyFileSync(path.join(__dirname, 'htaccess-app'), path.join(dist, '.htaccess'));
 // GitHub Pages: cualquier ruta (por ejemplo al recargar en /cartera) abre la app.
 fs.writeFileSync(path.join(dist, '404.html'), html);
 fs.writeFileSync(path.join(dist, '.nojekyll'), '');

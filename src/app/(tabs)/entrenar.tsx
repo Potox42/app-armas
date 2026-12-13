@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { router } from 'expo-router';
+import { useLicenciaApp } from '@/components/Activacion';
 import { Degradado } from '@/components/Degradado';
 import { ListaPorMes } from '@/components/Historial';
 import { FotoArma } from '@/components/FotoArma';
@@ -13,6 +14,7 @@ import { colors, radius, space } from '@/theme';
 
 export default function Entrenar() {
   const { datos, arma } = useStore();
+  const { esPro } = useLicenciaApp();
   const enCurso = datos.sesiones.find((x) => !x.terminada);
   const terminadas = datos.sesiones.filter((x) => x.terminada);
   // Carpeta abierta: al principio, la del arma con la que entrenaste por última vez.
@@ -52,7 +54,7 @@ export default function Entrenar() {
           <View style={[st.luz, { backgroundColor: '#3DF08F' }]} />
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={st.nuevaTitulo}>Simulador de tirada</Text>
+          <Text style={st.nuevaTitulo}>Simulador de tirada{esPro ? '' : ' · Pro'}</Text>
           <Text style={st.nuevaSub}>Entrena los tiempos: órdenes por voz y luces roja y verde</Text>
         </View>
         <Icon name="chevron" />
@@ -67,7 +69,7 @@ export default function Entrenar() {
         <Degradado desde="#7A4FD6" hasta="#40238F" brillo="#E2D4FF" />
         <Icon name="user" size={40} />
         <View style={{ flex: 1 }}>
-          <Text style={st.nuevaTitulo}>Tirada con amigos</Text>
+          <Text style={st.nuevaTitulo}>Tirada con amigos{esPro ? '' : ' · Pro'}</Text>
           <Text style={st.nuevaSub}>De 2 a 6 tiradores por turnos, con marcador y clasificación</Text>
         </View>
         <Icon name="chevron" />
