@@ -1,0 +1,20 @@
+# Tirador 360 (app web)
+DirectoryIndex index.html
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteBase /app/
+# Icono y nombre por edición ya en el HTML (el iPhone no recoge cambios hechos con JavaScript)
+RewriteCond %{QUERY_STRING} (^|&)ed=pro(&|$)
+RewriteRule ^(index\.html)?$ index-pro.html [L]
+RewriteCond %{QUERY_STRING} (^|&)ed=basica(&|$)
+RewriteRule ^(index\.html)?$ index-basica.html [L]
+# Cualquier otra ruta de /app/ abre la app
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule . /app/index.html [L]
+</IfModule>
+<IfModule mod_headers.c>
+<FilesMatch "^(index.*\.html|version\.json|sw-avisos\.js|manifest.*\.json)$">
+Header set Cache-Control "no-cache"
+</FilesMatch>
+</IfModule>
