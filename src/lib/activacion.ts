@@ -77,6 +77,10 @@ export async function leerActivacion(): Promise<Activacion | null> {
 
 async function guardar(a: Activacion | null) {
   await escribir(CLAVE_ACTIVACION, a ? JSON.stringify(a) : null);
+  // Web: icono y nombre de la edición para «Añadir a pantalla de inicio» (ver scripts/web-app.js).
+  if (a && Platform.OS === 'web') {
+    try { (globalThis as { t360Icono?: (ed: string) => void }).t360Icono?.(a.edicion); } catch { /* nada */ }
+  }
   // El código de recomendado se rellena solo en la tarjeta «Recomiéndala».
   if (a?.amigo) {
     try { if (Platform.OS === 'web' && !localStorage.getItem('codigoAmigo')) localStorage.setItem('codigoAmigo', a.amigo); } catch { /* nada */ }
