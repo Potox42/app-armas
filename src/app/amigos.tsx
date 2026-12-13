@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
+import { SoloPro, useLicenciaApp } from '@/components/Activacion';
 import { CamaraDiana } from '@/components/CamaraDiana';
 import { Chips } from '@/components/Chips';
 import { Diana } from '@/components/Diana';
@@ -46,6 +47,18 @@ const CALIBRES: { value: string; label: string }[] = [
 let enCurso: Partida | null = null;
 
 export default function Amigos() {
+  const { esPro } = useLicenciaApp();
+  if (!esPro) {
+    return (
+      <Screen title="Tirada con amigos" kicker="Entrenar" back="/entrenar">
+        <SoloPro que="La tirada con amigos" />
+      </Screen>
+    );
+  }
+  return <AmigosPro />;
+}
+
+function AmigosPro() {
   const { nombre } = useStore().datos;
   const [partida, setPartidaState] = useState<Partida | null>(enCurso);
   const setPartida = (p: Partida | null) => {

@@ -69,7 +69,7 @@ export default function Entrenar() {
         <Degradado desde="#7A4FD6" hasta="#40238F" brillo="#E2D4FF" />
         <Icon name="user" size={40} />
         <View style={{ flex: 1 }}>
-          <Text style={st.nuevaTitulo}>Tirada con amigos</Text>
+          <Text style={st.nuevaTitulo}>Tirada con amigos{esPro ? '' : ' · Pro'}</Text>
           <Text style={st.nuevaSub}>De 2 a 6 tiradores por turnos, con marcador y clasificación</Text>
         </View>
         <Icon name="chevron" />
