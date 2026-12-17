@@ -119,8 +119,8 @@ function SimuladorPro() {
             options={[{ value: 'ambos', label: 'Voz y pitidos' }, { value: 'voz', label: 'Solo voz' }, { value: 'pitidos', label: 'Solo pitidos' }]}
           />
           <Text style={[s.muted, { fontSize: 12 }]}>
-            Últimos 5 s de la preparación: la voz cuenta 5, 4, 3, 2, 1 (solo con pitidos, un pip por segundo). Doble pitido:
-            fuego. Pitido largo: alto, fin del tiempo. Tres pips rápidos: quedan 30 s de la serie (solo en 150 s y precisión).
+            Un pitido al empezar el minuto de preparación. Justo antes de abrirse el fuego, la voz cuenta 4, 3, 2, 1 (solo con
+            pitidos, un pip por segundo). Doble pitido: fuego. Pitido largo: alto, fin del tiempo. Tres pips rápidos: quedan 30 s de la serie (solo en 150 s y precisión).
             En tiro rápido, doble pitido y pitido largo en cada una de las 5 apariciones.
           </Text>
         </>
@@ -130,8 +130,9 @@ function SimuladorPro() {
         onPress={() => {
           // En el iPhone la voz y el audio tienen que arrancar con un toque: se preparan aquí.
           prepararPitidos();
+          // Un solo pitido al empezar la preparación de la primera serie (en las siguientes, el pitido largo de fin).
+          if (sonido !== 'voz') pitar('cuenta');
           if (sonido !== 'pitidos') Speech.speak(idioma === 'es' ? 'Empezamos.' : 'Starting.', { language: idioma === 'es' ? 'es-ES' : 'en-GB' });
-          else pitar('cuenta');
           setPasos(plan(programa, Number(series)));
         }}
       />
@@ -222,7 +223,7 @@ function EnMarcha({ pasos, idioma, sonido, disparos, diana, onFin }: {
     } else decirOrden();
   }, [i, pasos, idioma, voz, pitidos, parado]);
 
-  // Avisos de tiempo: cuenta atrás de 5 s antes de acabar la preparación (el número con voz, o un pip)
+  // Avisos de tiempo: cuenta atrás de 4 s antes de abrirse el fuego (el número con voz, o un pip)
   // y aviso a falta de 30 s en las series largas.
   const restante = i === null ? 0 : Math.ceil((pasos[i].fin - t) / 1000);
   useEffect(() => {
@@ -231,7 +232,10 @@ function EnMarcha({ pasos, idioma, sonido, disparos, diana, onFin }: {
     const clave = `${i}:${restante}`;
     if (clave === pitado.current) return;
     pitado.current = clave;
-    if (p.luz === 'nada' && p.saltable && restante >= 1 && restante <= 5) {
+    // Justo antes de abrirse el tiempo de disparo de cada serie (fin de la preparación en precisión,
+    // fin de la luz roja de «Atención» en las demás): 4, 3, 2, 1 y, al abrirse, el doble pitido.
+    const antesDeFuego = pasos[i + 1]?.luz === 'verde' && (p.luz === 'nada' || !!p.orden);
+    if (antesDeFuego && restante >= 1 && restante <= 4) {
       // Con voz, la cuenta la dice la voz; solo con pitidos, un pip por segundo.
       if (voz) Speech.speak(String(restante), { language: idioma === 'es' ? 'es-ES' : 'en-GB', rate: 1.2 });
       else pitar('cuenta');
