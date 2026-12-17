@@ -186,12 +186,19 @@ function EnMarcha({ pasos, idioma, sonido, disparos, diana, onFin }: {
   const { width: anchoPantalla } = useWindowDimensions();
   const pitado = useRef('');
   const ordenPendiente = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const puntosPendientes = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const impactosRef = useRef(impactos);
+  useEffect(() => {
+    impactosRef.current = impactos;
+  });
+  const conDiana = !!diana;
 
   useEffect(() => {
     const t = setInterval(() => setAhora(Date.now()), 100);
     return () => {
       clearInterval(t);
       clearTimeout(ordenPendiente.current);
+      clearTimeout(puntosPendientes.current);
       Speech.stop().catch(() => {});
     };
   }, []);
@@ -204,7 +211,11 @@ function EnMarcha({ pasos, idioma, sonido, disparos, diana, onFin }: {
 
   useEffect(() => {
     // El último paso dura 1 ms y casi nunca coincide con el reloj: al terminar se anuncia igual.
-    if (parado) return clearTimeout(ordenPendiente.current);
+    if (parado) {
+      clearTimeout(ordenPendiente.current);
+      clearTimeout(puntosPendientes.current);
+      return;
+    }
     const k = i ?? pasos.length - 1;
     if (k === dicho.current) return;
     dicho.current = k;
@@ -212,6 +223,21 @@ function EnMarcha({ pasos, idioma, sonido, disparos, diana, onFin }: {
     // Doble pitido al abrirse el tiempo de disparo y pitido largo al cerrarse, en todas las modalidades.
     const pitido = !pitidos ? null : pasos[k].luz === 'verde' ? 'fuego' : pasos[k - 1]?.luz === 'verde' ? 'alto' : null;
     if (pitido) pitar(pitido);
+    // Con visor, al acabar cada serie la voz dice sus puntos (y el total al final), después de las
+    // órdenes y dando unos segundos a la cámara para apuntar el último disparo.
+    if (voz && conDiana && pasos[k].luz === 'nada' && pasos[k - 1]?.luz === 'verde') {
+      const n = pasos[k - 1].serie, ultima = k === pasos.length - 1;
+      clearTimeout(puntosPendientes.current);
+      puntosPendientes.current = setTimeout(() => {
+        const todos = impactosRef.current, ds = todos.filter((d) => d.serie === n);
+        if (!ds.length) return;
+        const suma = ds.reduce((tot, d) => tot + d.valor, 0), total = todos.reduce((tot, d) => tot + d.valor, 0);
+        const texto = idioma === 'es'
+          ? `Serie ${n}: ${suma} puntos.${ultima ? ` Total: ${total} puntos.` : ''}`
+          : `Series ${n}: ${suma} points.${ultima ? ` Total: ${total} points.` : ''}`;
+        Speech.speak(texto, { language: idioma === 'es' ? 'es-ES' : 'en-GB' });
+      }, 4500);
+    }
     if (!voz || !orden) return;
     const decirOrden = () => Speech.speak(orden[idioma], { language: idioma === 'es' ? 'es-ES' : 'en-GB' });
     // Con voz y pitidos a la vez, la voz no pisa el pitido (en el iPhone, mientras habla puede no
@@ -221,7 +247,7 @@ function EnMarcha({ pasos, idioma, sonido, disparos, diana, onFin }: {
       clearTimeout(ordenPendiente.current);
       ordenPendiente.current = setTimeout(decirOrden, 950);
     } else decirOrden();
-  }, [i, pasos, idioma, voz, pitidos, parado]);
+  }, [i, pasos, idioma, voz, pitidos, parado, conDiana]);
 
   // Avisos de tiempo: cuenta atrás de 4 s antes de abrirse el fuego (el número con voz, o un pip)
   // y aviso a falta de 30 s en las series largas.
