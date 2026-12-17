@@ -203,7 +203,7 @@ function EnMarcha({ pasos, idioma, sonido, disparos, diana, onFin }: {
 
   useEffect(() => {
     // El último paso dura 1 ms y casi nunca coincide con el reloj: al terminar se anuncia igual.
-    if (parado) return;
+    if (parado) return clearTimeout(ordenPendiente.current);
     const k = i ?? pasos.length - 1;
     if (k === dicho.current) return;
     dicho.current = k;
