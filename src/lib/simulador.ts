@@ -4,7 +4,8 @@
 // - Standard: series de 5 disparos en 150, 20 o 10 s; empiezan con «ATTENTION» y la luz roja.
 // - Tiro rápido: tras «ATTENTION», luz roja 7 s; luego 5 apariciones de 3 s con 7 s entre ellas.
 // - Precisión: series de 5 disparos en 5 minutos.
-// - Tras «UNLOAD», 1 minuto de pausa antes de la siguiente serie.
+// - Entre series, una sola cuenta de 1 minuto para descargar, cargar y prepararse (pedido por Rubén,
+//   17-12-2026: dos cuentas de 60 s seguidas parecían un fallo).
 // El reglamento no dice cuánto dura la luz roja en standard: se usan los mismos 7 s que en tiro rápido.
 
 export type Luz = 'nada' | 'roja' | 'verde';
@@ -39,10 +40,12 @@ export const PROGRAMAS: Programa[] = [
 
 const PREPARACION = 60_000;
 const ROJA = 7_000;
-const PAUSA = 60_000;
 
 const O = {
-  cargar: (n: number) => ({ es: n === 1 ? 'Primera serie. Carguen.' : 'Siguiente serie. Carguen.', en: n === 1 ? 'For the first series. Load.' : 'For the next series. Load.' }),
+  cargar: (n: number) => ({
+    es: n === 1 ? 'Primera serie. Carguen.' : 'Alto. Descarguen. Siguiente serie. Carguen.',
+    en: n === 1 ? 'For the first series. Load.' : 'Stop. Unload. For the next series. Load.',
+  }),
   atencion: { es: 'Atención.', en: 'Attention.' },
   fuego: { es: 'Fuego.', en: 'Start.' },
   alto: { es: 'Alto.', en: 'Stop.' },
@@ -61,7 +64,7 @@ export function plan(p: Programa, series = p.series): Paso[] {
   };
   for (let n = 1; n <= series; n++) {
     serie = n;
-    poner(PREPARACION, 'nada', `Serie ${n} de ${series}: carga y prepárate`, O.cargar(n), true);
+    poner(PREPARACION, 'nada', n === 1 ? `Serie 1 de ${series}: carga y prepárate` : `Serie ${n} de ${series}: descarga, carga y prepárate`, O.cargar(n), true);
     if (p.tipo === 'continuo') {
       // En precisión no hay luz roja previa: se da la salida directamente.
       if (p.id === 'precision') {
@@ -77,8 +80,7 @@ export function plan(p: Programa, series = p.series): Paso[] {
         if (k < 5) poner(ROJA, 'roja', 'Brazo abajo');
       }
     }
-    if (n < series) poner(PAUSA, 'nada', 'Descarga. Pausa hasta la siguiente serie', { es: `${O.alto.es} ${O.descargar.es}`, en: `${O.alto.en} ${O.descargar.en}` }, true);
-    else poner(1, 'nada', 'Tirada terminada', { es: `${O.alto.es} ${O.descargar.es} ${O.fin.es}`, en: `${O.alto.en} ${O.descargar.en} ${O.fin.en}` });
+    if (n === series) poner(1, 'nada', 'Tirada terminada', { es: `${O.alto.es} ${O.descargar.es} ${O.fin.es}`, en: `${O.alto.en} ${O.descargar.en} ${O.fin.en}` });
   }
   return pasos;
 }

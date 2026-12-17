@@ -119,8 +119,8 @@ function SimuladorPro() {
             options={[{ value: 'ambos', label: 'Voz y pitidos' }, { value: 'voz', label: 'Solo voz' }, { value: 'pitidos', label: 'Solo pitidos' }]}
           />
           <Text style={[s.muted, { fontSize: 12 }]}>
-            Pitido largo agudo: fuego. Dos pitidos graves: alto. Pip cada segundo: faltan 3 s para acabar la preparación o la
-            pausa. Tres pips rápidos: quedan 30 s de la serie (solo en 150 s y precisión).
+            Pip cada segundo: últimos 5 s de la preparación. Doble pitido: fuego. Pitido largo: alto, fin del tiempo. Tres pips
+            rápidos: quedan 30 s de la serie (solo en 150 s y precisión).
           </Text>
         </>
       )}
@@ -137,7 +137,7 @@ function SimuladorPro() {
       <Text style={[s.muted, { fontSize: 12 }]}>
         Quita el modo silencio del iPhone para oír las órdenes. Los tiempos siguen el reglamento de pistola ISSF (1 minuto para
         cargar, 7 segundos de luz roja en tiro rápido, 1 minuto entre series). El reglamento da las órdenes en inglés; en
-        español son una traducción. Respeta siempre las normas de seguridad de tu campo.
+        español son una traducción. Entre series hay una sola cuenta de 1 minuto para descargar y volver a cargar. Respeta siempre las normas de seguridad de tu campo.
       </Text>
     </Screen>
   );
@@ -154,6 +154,10 @@ interface ConDiana {
 }
 // Impacto apuntado durante la tirada: su serie y la hoja (al cambiar de hoja el visor empieza de cero).
 type Impacto = Disparo & { serie: number; hoja: number };
+// Un color por serie, para distinguir en la diana los impactos de cada una.
+const COLORES_SERIE = ['#2F8CFF', '#FF3B30', '#2ECC71', '#FFB020', '#C04DFF', '#00D2D3'];
+const colorSerie = (serie: number) => COLORES_SERIE[(serie - 1) % COLORES_SERIE.length];
+const conColor = (ds: Impacto[]) => ds.map((d) => ({ ...d, color: colorSerie(d.serie) }));
 
 function EnMarcha({ pasos, idioma, sonido, disparos, diana, onFin }: {
   pasos: Paso[];
@@ -208,18 +212,20 @@ function EnMarcha({ pasos, idioma, sonido, disparos, diana, onFin }: {
     }
   }, [i, pasos, idioma, voz, pitidos, parado]);
 
-  // Avisos de tiempo: cuenta atrás de 3 s antes de acabar la preparación o la pausa, y aviso a
-  // falta de 30 s en las series largas.
+  // Avisos de tiempo: cuenta atrás de 5 s antes de acabar la preparación (pip y, con voz, el número)
+  // y aviso a falta de 30 s en las series largas.
   const restante = i === null ? 0 : Math.ceil((pasos[i].fin - t) / 1000);
   useEffect(() => {
-    if (i === null || !pitidos || parado) return;
+    if (i === null || parado) return;
     const p = pasos[i];
     const clave = `${i}:${restante}`;
     if (clave === pitado.current) return;
     pitado.current = clave;
-    if (p.luz === 'nada' && p.saltable && restante >= 1 && restante <= 3) pitar('cuenta');
-    else if (p.luz === 'verde' && p.fin - p.inicio >= 60_000 && restante === 30) pitar('aviso');
-  }, [i, restante, pasos, pitidos, parado]);
+    if (p.luz === 'nada' && p.saltable && restante >= 1 && restante <= 5) {
+      if (pitidos) pitar('cuenta');
+      if (voz) Speech.speak(String(restante), { language: idioma === 'es' ? 'es-ES' : 'en-GB', rate: 1.2 });
+    } else if (pitidos && p.luz === 'verde' && p.fin - p.inicio >= 60_000 && restante === 30) pitar('aviso');
+  }, [i, restante, pasos, pitidos, voz, idioma, parado]);
 
   if (i === null || parado) {
     return (
@@ -306,7 +312,7 @@ function EnMarcha({ pasos, idioma, sonido, disparos, diana, onFin }: {
             modelo={diana.modelo}
             calibre={diana.calibre}
             alto={Math.round(Math.min(anchoPantalla, 480) * 0.75)}
-            disparos={enHoja}
+            disparos={conColor(enHoja)}
             marcador={marcador}
             serie={paso.serie}
             onBorrar={(n) => {
@@ -317,7 +323,10 @@ function EnMarcha({ pasos, idioma, sonido, disparos, diana, onFin }: {
               setImpactos((xs) => [...xs, { x, y, valor: puntuar(x, y, diana.calibre, diana.modelo), serie: paso.serie, hoja }])
             }
           />
-          <Text style={[s.text, { textAlign: 'center' }]}>{marcador}</Text>
+          <View style={st.filaSerie}>
+            <View style={[st.punto, { backgroundColor: colorSerie(paso.serie) }]} />
+            <Text style={[s.text, { textAlign: 'center', flexShrink: 1 }]}>{marcador}</Text>
+          </View>
           <Pressable onPress={() => setHoja((h) => h + 1)} hitSlop={8}>
             <Text style={{ color: colors.accent, fontWeight: '700', textAlign: 'center' }}>He puesto una hoja nueva</Text>
           </Pressable>
@@ -353,13 +362,16 @@ function ResultadoDiana({ diana, impactos }: { diana: ConDiana; impactos: Impact
       <Card style={{ alignItems: 'center', gap: space.sm }}>
         <Text style={st.totalTexto}>{total} puntos</Text>
         <Text style={s.muted}>{impactos.length} disparos · {diana.programa.nombre}</Text>
-        <Diana tamano={lado} modelo={diana.modelo} calibre={diana.calibre} disparos={impactos} />
+        <Diana tamano={lado} modelo={diana.modelo} calibre={diana.calibre} disparos={conColor(impactos)} />
       </Card>
       <Card style={{ gap: space.xs }}>
         {porSerie.map((ds, k) => ds.length > 0 && (
-          <Text key={k} style={s.text}>
-            Serie {k + 1}: {ds.reduce((t, d) => t + d.valor, 0)} puntos ({ds.map((d) => d.valor).join(' · ')})
-          </Text>
+          <View key={k} style={[st.filaSerie, { justifyContent: 'flex-start' }]}>
+            <View style={[st.punto, { backgroundColor: colorSerie(k + 1) }]} />
+            <Text style={[s.text, { flexShrink: 1 }]}>
+              Serie {k + 1}: {ds.reduce((t, d) => t + d.valor, 0)} puntos ({ds.map((d) => d.valor).join(' · ')})
+            </Text>
+          </View>
         ))}
       </Card>
       {store.datos.armas.length > 0 && (
@@ -485,6 +497,8 @@ const st = StyleSheet.create({
   franjaCuenta: { color: '#fff', fontSize: 46, fontWeight: '900', fontVariant: ['tabular-nums'], lineHeight: 50, minWidth: 64, textAlign: 'center' },
   franjaBoton: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: radius.lg, backgroundColor: 'rgba(0,0,0,0.35)' },
   franjaBotonTexto: { color: '#fff', fontSize: 16, fontWeight: '800' },
+  filaSerie: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.sm },
+  punto: { width: 14, height: 14, borderRadius: 7, borderWidth: 1.5, borderColor: '#fff' },
   totalTexto: { color: colors.text, fontSize: 34, fontWeight: '900' },
   cuenta: { color: '#fff', fontSize: 140, fontWeight: '900', fontVariant: ['tabular-nums'], lineHeight: 150 },
   siguiente: { color: 'rgba(255,255,255,0.75)', fontSize: 15, textAlign: 'center', minHeight: 20 },

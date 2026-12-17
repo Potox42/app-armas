@@ -66,12 +66,12 @@ export function pitar(tipo: Pitido) {
 
 function sonar(tipo: Pitido) {
   switch (tipo) {
-    case 'fuego': // pitido largo y agudo: a disparar
-      tono(1320, 0, 0.6);
+    case 'fuego': // doble pitido agudo: a disparar
+      tono(1320, 0, 0.14);
+      tono(1320, 0.22, 0.14);
       break;
-    case 'alto': // dos pitidos graves: se acabó el tiempo
-      tono(520, 0, 0.25);
-      tono(520, 0.35, 0.25);
+    case 'alto': // pitido largo: se acabó el tiempo
+      tono(660, 0, 0.8);
       break;
     case 'cuenta': // pip corto: últimos segundos de la preparación
       tono(880, 0, 0.12, 0.25);
