@@ -12,5 +12,8 @@ export interface PropsCamaraDiana {
   marcador?: string; // a pantalla completa, la cuenta de la serie (disparo, último, total)
   serie?: number; // nº de la serie en curso: al empezar otra se vuelve a pantalla completa si se usaba
   onBorrar?: (n: number) => void; // se ha tocado el disparo n de `disparos`: quitarlo
+  onDeshacer?: () => void; // botón «Deshacer» sobre la imagen (también a pantalla completa): quita el último disparo
+  // En pausa no se apunta nada (cambio de tirador): aviso sobre la imagen con un botón para seguir.
+  pausa?: { texto: string; boton: string; onSeguir: () => void };
   onImpacto: (x: number, y: number) => void; // mm desde el centro (x a la derecha, y hacia abajo)
 }

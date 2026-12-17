@@ -244,7 +244,15 @@ function EnJuego({ partida, onCambio }: { partida: Partida; onCambio: (p: Partid
   // Impactos que ya están en la hoja puesta (de cualquier tirador): la cámara no los vuelve a contar.
   const enHoja = tiros.filter((d) => d.hoja === hoja && d.pos);
 
+  // En orden consecutivo, al cambiar de tirador la cámara espera a que el nuevo diga que está listo:
+  // mientras se cambian de puesto (y se toca el catalejo) no se apunta nada.
+  const claveTurno = `${turno.jugador}-${turno.serie}`;
+  const [listo, setListo] = useState<string | null>(null);
+  const enPausa = config.orden === 'consecutivo' && listo !== claveTurno;
+  const deshacer = () => onCambio({ ...partida, tiros: tiros.slice(0, -1) });
+
   const apuntar = (tiro: Tiro) => {
+    if (enPausa) return;
     const nuevos = [...tiros, tiro];
     onCambio({ ...partida, tiros: nuevos });
     if (!voz) return;
@@ -270,7 +278,9 @@ function EnJuego({ partida, onCambio }: { partida: Partida; onCambio: (p: Partid
       </View>
       <CamaraDiana
         key={`amigos-${hoja}`}
-        activo
+        activo={!enPausa}
+        pausa={enPausa ? { texto: `Turno de ${nombre}`, boton: 'Listo, a disparar', onSeguir: () => setListo(claveTurno) } : undefined}
+        onDeshacer={tiros.length > 0 ? deshacer : undefined}
         modelo={diana.modelo}
         calibre={diana.calibre}
         alto={Math.round(Math.min(width, 480) * 0.75)}
@@ -278,11 +288,16 @@ function EnJuego({ partida, onCambio }: { partida: Partida; onCambio: (p: Partid
         marcador={textoMarcador}
         serie={turno.serie}
         onBorrar={(n) => {
-          // Solo se puede quitar el último disparo apuntado: si no, se descolocarían los turnos.
-          if (enHoja[n] === tiros[tiros.length - 1]) onCambio({ ...partida, tiros: tiros.slice(0, -1) });
+          // Se puede quitar cualquier marca que no fue un disparo: los apuntados después se corren un
+          // turno atrás, que es donde tocaban (la marca falsa había adelantado el turno).
+          const falso = enHoja[n];
+          if (falso) onCambio({ ...partida, tiros: tiros.filter((t) => t !== falso) });
         }}
         onImpacto={(x, y) => apuntar({ ...tiroEnDiana(x, y, diana.calibre, diana.modelo), hoja })}
       />
+      <Text style={[s.muted, { fontSize: 12, textAlign: 'center' }]}>
+        ¿Una marca que no era un disparo? Toca «Deshacer» o mantén pulsado el punto en la imagen.
+      </Text>
       <Pressable onPress={() => onCambio({ ...partida, hoja: hoja + 1 })} style={st.anadir} hitSlop={8}>
         <Text style={st.enlace}>He puesto una hoja nueva</Text>
       </Pressable>
@@ -300,7 +315,7 @@ function EnJuego({ partida, onCambio }: { partida: Partida; onCambio: (p: Partid
       </View>
 
       {tiros.length > 0 && (
-        <Pressable onPress={() => onCambio({ ...partida, tiros: tiros.slice(0, -1) })} style={st.anadir} hitSlop={8}>
+        <Pressable onPress={deshacer} style={st.anadir} hitSlop={8}>
           <Text style={st.enlace}>Deshacer el último disparo ({config.nombres[ts[tiros.length - 1].jugador]})</Text>
         </Pressable>
       )}

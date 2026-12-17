@@ -129,7 +129,7 @@ const CORTOS: Partial<Record<Estado, string>> = {
  * Vídeo de la cámara trasera (con el móvil en el catalejo) que vigila la diana y avisa de cada
  * impacto nuevo con su posición en mm. Todo se procesa en el móvil; no se guarda el vídeo.
  */
-export function CamaraDiana({ activo, horizontal, modelo, calibre, soloVer, alto, disparos = [], marcador, onBorrar, serie, onImpacto }: PropsCamaraDiana) {
+export function CamaraDiana({ activo, horizontal, modelo, calibre, soloVer, alto, disparos = [], marcador, onBorrar, onDeshacer, pausa, serie, onImpacto }: PropsCamaraDiana) {
   const { height: altoPantalla } = useWindowDimensions();
   const caja = useRef<unknown>(null); // en la web, el elemento del DOM de la vista
   // Pantalla completa: el vídeo y sus marcas se pasan a una capa que tapa toda la pantalla (sin
@@ -138,7 +138,8 @@ export function CamaraDiana({ activo, horizontal, modelo, calibre, soloVer, alto
   const [reducidaEn, setReducidaEn] = useState<number | undefined | null>(null); // serie en la que se ha reducido
   // Al completar la serie se vuelve al tamaño normal para ver los resultados; en la siguiente, otra
   // vez a pantalla completa.
-  const grande = quiereGrande && activo && !soloVer && reducidaEn !== serie;
+  // En pausa (cambio de tirador) se sigue a pantalla completa.
+  const grande = quiereGrande && (activo || !!pausa) && !soloVer && reducidaEn !== serie;
   const reducir = () => setReducidaEn(serie);
   const contenedor = useRef<HTMLElement | null>(null); // donde está ahora el vídeo
   const nodoGrande = useRef<HTMLElement | null>(null); // la caja de pantalla completa, si está abierta
@@ -198,6 +199,14 @@ export function CamaraDiana({ activo, horizontal, modelo, calibre, soloVer, alto
     if (disparos.length < cuantos.current) vigia.current.marcadoAMano();
     cuantos.current = disparos.length;
   }, [disparos.length]);
+  // Al salir de una pausa, lo que se ve ahora es la referencia: lo que haya cambiado mientras tanto
+  // (alguien delante, el catalejo tocado al cambiar de tirador) no se cuenta como disparo.
+  const enPausa = !!pausa;
+  const estabaEnPausa = useRef(enPausa);
+  useEffect(() => {
+    if (estabaEnPausa.current && !enPausa) vigia.current.marcadoAMano();
+    estabaEnPausa.current = enPausa;
+  }, [enPausa]);
 
   useEffect(() => {
     const raiz = caja.current as unknown as HTMLElement | null;
@@ -570,6 +579,7 @@ export function CamaraDiana({ activo, horizontal, modelo, calibre, soloVer, alto
   const encima = horizontal || !!alto || grande; // los mandos van sobre la imagen
   const texto = soloVer
     ? enMarcha ? 'Visor del catalejo' : TEXTOS[estado]
+    : pausa && ok ? 'En pausa: ahora no se apunta ningún disparo.'
     : !activo && ok ? 'Serie completa: pasa a la siguiente para seguir contando.' : (encima && CORTOS[estado]) || TEXTOS[estado];
 
   // Aumento: se pasa de un nivel al siguiente con − y +; si cambia de cámara, se abre la otra.
@@ -621,7 +631,12 @@ export function CamaraDiana({ activo, horizontal, modelo, calibre, soloVer, alto
           setEstado('buscando');
         }} />
       )}
-      {!soloVer && !grande && activo && (
+      {!soloVer && !!onDeshacer && (
+        <Pressable hitSlop={10} onPress={onDeshacer} accessibilityLabel="Deshacer el último disparo" style={[st.pastilla, st.deshacer]}>
+          <Text style={[st.boton, st.deshacerTexto]}>↩ Deshacer</Text>
+        </Pressable>
+      )}
+      {!soloVer && !grande && (activo || !!pausa) && (
         <Pastilla titulo="⤢ Pantalla completa" etiqueta="Ver la cámara a pantalla completa" encima={encima} onPress={() => {
           recordarGrande();
           setQuiereGrande(true);
@@ -629,6 +644,14 @@ export function CamaraDiana({ activo, horizontal, modelo, calibre, soloVer, alto
         }} />
       )}
     </>
+  );
+  const pausaVista = !!pausa && ok && (
+    <View style={st.pausa}>
+      <Text style={st.pausaTexto}>{pausa.texto}</Text>
+      <Pressable onPress={pausa.onSeguir} hitSlop={12} accessibilityLabel={pausa.boton} style={st.pausaBoton}>
+        <Text style={st.pausaBotonTexto}>{pausa.boton}</Text>
+      </Pressable>
+    </View>
   );
   const estadoVista = (
     <>
@@ -655,6 +678,7 @@ export function CamaraDiana({ activo, horizontal, modelo, calibre, soloVer, alto
           <View style={st.mandosPie}>{mandos}</View>
         </View>
       )}
+      {!grande && pausaVista}
       <Modal visible={grande} animationType="none" transparent={false} onRequestClose={reducir}>
         <View style={st.grande}>
           <View ref={enPantalla as never} style={StyleSheet.absoluteFill} />
@@ -666,6 +690,7 @@ export function CamaraDiana({ activo, horizontal, modelo, calibre, soloVer, alto
             <Text style={[st.boton, st.reducirTexto]}>Reducir</Text>
           </Pressable>
           <View style={[st.mandosEncima, st.margenSeguro]}>{mandos}</View>
+          {pausaVista}
         </View>
       </Modal>
     </View>
@@ -717,5 +742,15 @@ const st = StyleSheet.create({
     backgroundColor: 'rgba(8, 16, 30, 0.8)', borderWidth: 2, borderColor: colors.accent,
   },
   reducirTexto: { fontSize: 18 },
+  // Deshacer: grande, para acertar con el móvil puesto en el catalejo.
+  deshacer: { minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: 'rgba(8, 16, 30, 0.8)', borderWidth: 2, borderColor: colors.red },
+  deshacerTexto: { fontSize: 16, color: '#fff' },
+  pausa: {
+    position: 'absolute', left: 12, right: 12, bottom: 64, alignItems: 'center', gap: space.sm, padding: space.md,
+    borderRadius: radius.lg, backgroundColor: 'rgba(8, 16, 30, 0.85)', borderWidth: 2, borderColor: colors.accent,
+  },
+  pausaTexto: { color: '#fff', fontSize: 16, fontWeight: '800', textAlign: 'center' },
+  pausaBoton: { minHeight: 52, minWidth: 180, paddingHorizontal: 20, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accent },
+  pausaBotonTexto: { color: '#fff', fontSize: 18, fontWeight: '900' },
   margenSeguro: { left: 'max(6px, env(safe-area-inset-left))' as never, right: 'max(6px, env(safe-area-inset-right))' as never },
 });
