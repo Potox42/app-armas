@@ -269,17 +269,39 @@ function EnMarcha({ pasos, idioma, sonido, disparos, diana, onFin }: {
     const total = impactos.reduce((tot, d) => tot + d.valor, 0);
     const ultimo = deLaSerie[deLaSerie.length - 1];
     const marcador = `Serie ${paso.serie}/${diana.series} · ${deLaSerie.length}/5${ultimo ? ` · Último ${ultimo.valor}` : ''} · Serie ${suma} · Total ${total}`;
-    return (
-      <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: space.xl }}>
-        <View style={[st.franjaLuz, { backgroundColor: fondo }]}>
-          <Text style={[st.rotulo, { fontSize: 20 }]}>{paso.rotulo}</Text>
-          <Text style={st.cuentaPequena}>{quedan}</Text>
-          <Text style={st.siguiente}>{siguiente ? `Después: ${siguiente.rotulo}` : ''}</Text>
-          {botones}
+    // Franja de luces y cuenta atrás, baja para que quepa con la diana: se queda fija arriba al
+    // desplazar la pantalla y sale también encima de la cámara a pantalla completa.
+    const franja = (
+      <View style={[st.franja, { backgroundColor: fondo }]}>
+        <View style={{ flex: 1 }}>
+          <Text style={st.franjaRotulo} numberOfLines={2}>{paso.rotulo}</Text>
+          {!!siguiente && <Text style={st.franjaSiguiente} numberOfLines={1}>Después: {siguiente.rotulo}</Text>}
         </View>
+        <Text style={st.franjaCuenta}>{quedan}</Text>
+        {paso.saltable && (
+          <Pressable style={[st.franjaBoton, st.listo]} hitSlop={6} onPress={() => setComienzo((c) => c - (paso.fin - t))}>
+            <Text style={st.franjaBotonTexto}>Listo</Text>
+          </Pressable>
+        )}
+        <Pressable
+          style={st.franjaBoton}
+          hitSlop={6}
+          onPress={() => {
+            Speech.stop().catch(() => {});
+            setParado(true);
+          }}
+        >
+          <Text style={st.franjaBotonTexto}>Parar</Text>
+        </Pressable>
+      </View>
+    );
+    return (
+      <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingBottom: space.xl }} stickyHeaderIndices={[0]}>
+        {franja}
         <View style={{ padding: space.md, gap: space.sm }}>
           <CamaraDiana
             key={`sim-${hoja}`}
+            cabecera={franja}
             activo={deLaSerie.length < 5}
             modelo={diana.modelo}
             calibre={diana.calibre}
@@ -451,8 +473,18 @@ const st = StyleSheet.create({
   elegido: { borderColor: colors.accent, borderWidth: 2 },
   marcha: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: space.xl, gap: space.lg },
   rotulo: { color: '#fff', fontSize: 26, fontWeight: '800', textAlign: 'center' },
-  franjaLuz: { alignItems: 'center', paddingTop: space.xl, paddingBottom: space.md, paddingHorizontal: space.md, gap: space.xs },
-  cuentaPequena: { color: '#fff', fontSize: 72, fontWeight: '900', fontVariant: ['tabular-nums'], lineHeight: 80 },
+  franja: {
+    flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingBottom: 6,
+    paddingTop: 'max(6px, env(safe-area-inset-top))' as never,
+    paddingLeft: 'max(12px, env(safe-area-inset-left))' as never,
+    paddingRight: 'max(12px, env(safe-area-inset-right))' as never,
+    borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.25)',
+  },
+  franjaRotulo: { color: '#fff', fontSize: 17, fontWeight: '800' },
+  franjaSiguiente: { color: 'rgba(255,255,255,0.75)', fontSize: 12 },
+  franjaCuenta: { color: '#fff', fontSize: 46, fontWeight: '900', fontVariant: ['tabular-nums'], lineHeight: 50, minWidth: 64, textAlign: 'center' },
+  franjaBoton: { paddingHorizontal: 16, paddingVertical: 12, borderRadius: radius.lg, backgroundColor: 'rgba(0,0,0,0.35)' },
+  franjaBotonTexto: { color: '#fff', fontSize: 16, fontWeight: '800' },
   totalTexto: { color: colors.text, fontSize: 34, fontWeight: '900' },
   cuenta: { color: '#fff', fontSize: 140, fontWeight: '900', fontVariant: ['tabular-nums'], lineHeight: 150 },
   siguiente: { color: 'rgba(255,255,255,0.75)', fontSize: 15, textAlign: 'center', minHeight: 20 },

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Disparo } from '@/data/types';
 import type { ModeloDiana } from '@/lib/diana';
 
@@ -15,5 +16,6 @@ export interface PropsCamaraDiana {
   onDeshacer?: () => void; // botón «Deshacer» sobre la imagen (también a pantalla completa): quita el último disparo
   // En pausa no se apunta nada (cambio de tirador): aviso sobre la imagen con un botón para seguir.
   pausa?: { texto: string; boton: string; onSeguir: () => void };
+  cabecera?: ReactNode; // a pantalla completa, franja encima de la imagen (p. ej. luces y cuenta atrás del simulador)
   onImpacto: (x: number, y: number) => void; // mm desde el centro (x a la derecha, y hacia abajo)
 }

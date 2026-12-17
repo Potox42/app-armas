@@ -129,7 +129,7 @@ const CORTOS: Partial<Record<Estado, string>> = {
  * Vídeo de la cámara trasera (con el móvil en el catalejo) que vigila la diana y avisa de cada
  * impacto nuevo con su posición en mm. Todo se procesa en el móvil; no se guarda el vídeo.
  */
-export function CamaraDiana({ activo, horizontal, modelo, calibre, soloVer, alto, disparos = [], marcador, onBorrar, onDeshacer, pausa, serie, onImpacto }: PropsCamaraDiana) {
+export function CamaraDiana({ activo, horizontal, modelo, calibre, soloVer, alto, disparos = [], marcador, onBorrar, onDeshacer, pausa, cabecera, serie, onImpacto }: PropsCamaraDiana) {
   const { height: altoPantalla } = useWindowDimensions();
   const caja = useRef<unknown>(null); // en la web, el elemento del DOM de la vista
   // Pantalla completa: el vídeo y sus marcas se pasan a una capa que tapa toda la pantalla (sin
@@ -681,6 +681,8 @@ export function CamaraDiana({ activo, horizontal, modelo, calibre, soloVer, alto
       {!grande && pausaVista}
       <Modal visible={grande} animationType="none" transparent={false} onRequestClose={reducir}>
         <View style={st.grande}>
+          {cabecera}
+          <View style={st.grandeImagen}>
           <View ref={enPantalla as never} style={StyleSheet.absoluteFill} />
           <View style={[st.estadoEncima, st.margenSeguro]} pointerEvents="none">
             {estadoVista}
@@ -691,6 +693,7 @@ export function CamaraDiana({ activo, horizontal, modelo, calibre, soloVer, alto
           </Pressable>
           <View style={[st.mandosEncima, st.margenSeguro]}>{mandos}</View>
           {pausaVista}
+          </View>
         </View>
       </Modal>
     </View>
@@ -734,6 +737,7 @@ const st = StyleSheet.create({
   textoEncima: { fontSize: 12, color: '#fff' },
   boton: { color: colors.accent, fontWeight: '700', fontSize: 13 },
   grande: { flex: 1, backgroundColor: '#000' },
+  grandeImagen: { flex: 1, position: 'relative', overflow: 'hidden' },
   marcador: { color: '#fff', fontSize: 13, fontWeight: '700', width: '100%' },
   // Grande y fácil de pulsar con el móvil en el catalejo.
   reducir: {
